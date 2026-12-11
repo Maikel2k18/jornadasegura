@@ -1,0 +1,56 @@
+# Configuración estática de Traefik (API Gateway: única puerta de entrada).
+# Escucha en puertos altos para poder ejecutarse sin root; docker compose
+# publica 80 -> 8080 y 443 -> 8443.
+
+entryPoints:
+  web:
+    address: ":8080"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":8443"
+    http:
+      tls: {}
+      middlewares:
+        - cabeceras-seguridad@file
+        - tamano-maximo@file
+  # Comprobación de salud interna para docker compose; este puerto no se publica.
+  salud:
+    address: ":8082"
+
+# Proveedor de fichero y no el de Docker: así no hay que montar docker.sock en
+# el gateway (quien controla ese socket controla todo el host).
+providers:
+  file:
+    filename: /etc/traefik/dinamico.yml
+    watch: false
+
+# Sin panel de control expuesto.
+api:
+  dashboard: false
+  insecure: false
+
+ping:
+  entryPoint: salud
+
+log:
+  level: INFO
+  format: json
+
+# Registro de accesos en JSON, sin la cabecera Authorization (no guardar tokens en logs).
+accessLog:
+  format: json
+  fields:
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+        X-Forwarded-For: keep
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false

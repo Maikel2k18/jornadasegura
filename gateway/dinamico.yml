@@ -1,0 +1,141 @@
+# Configuración dinámica del gateway: rutas, middlewares de seguridad, mTLS y TLS.
+
+http:
+  routers:
+    # --- Identidad: solo se publica lo que necesita el navegador (login, tokens,
+    # claves públicas). La consola de administración de Keycloak (/auth/admin)
+    # NO tiene ruta: desde Internet devuelve 404.
+    identidad:
+      rule: "PathPrefix(`/auth/realms/jornadasegura`) || PathPrefix(`/auth/resources`)"
+      entryPoints: [websecure]
+      middlewares: [limite-identidad]
+      service: identidad
+      priority: 100
+
+    # Cualquier otra ruta de Keycloak (consola /auth/admin, realm master...) se
+    # bloquea con 403 en vez de caer en el frontend.
+    identidad-bloqueada:
+      rule: "PathPrefix(`/auth`)"
+      entryPoints: [websecure]
+      middlewares: [denegar-todo]
+      service: identidad
+      priority: 50
+
+    empleados:
+      rule: "PathPrefix(`/api/v1/empleados`) || PathPrefix(`/api/v1/centros`)"
+      entryPoints: [websecure]
+      middlewares: [limite-api]
+      service: empleados
+      priority: 100
+
+    fichajes:
+      rule: "PathPrefix(`/api/v1/fichajes`) || PathPrefix(`/api/v1/correcciones`) || PathPrefix(`/api/v1/auditoria`)"
+      entryPoints: [websecure]
+      middlewares: [limite-api]
+      service: fichajes
+      priority: 100
+
+    frontend:
+      rule: "PathPrefix(`/`)"
+      entryPoints: [websecure]
+      middlewares: [csp-frontend]
+      service: frontend
+      priority: 1
+
+  middlewares:
+    cabeceras-seguridad:
+      headers:
+        stsSeconds: 31536000          # HSTS: el navegador no vuelve a intentar HTTP en un año
+        stsIncludeSubdomains: true
+        forceSTSHeader: true
+        contentTypeNosniff: true
+        frameDeny: true               # nadie puede meter la app en un iframe (clickjacking)
+        referrerPolicy: "no-referrer"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
+        customResponseHeaders:
+          Server: ""
+          X-Powered-By: ""
+
+    csp-frontend:
+      headers:
+        # CSP estricta: solo scripts y estilos propios. Aunque se colara HTML
+        # malicioso (XSS), el navegador no ejecutaría scripts externos ni en línea.
+        contentSecurityPolicy: >-
+          default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
+          connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self';
+          frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';
+          object-src 'none'; upgrade-insecure-requests
+
+    denegar-todo:
+      ipAllowList:
+        sourceRange: ["192.0.2.1/32"]   # TEST-NET-1: ninguna IP real coincide, todo recibe 403
+
+    tamano-maximo:
+      buffering:
+        maxRequestBodyBytes: 65536    # 64 KB: ninguna petición legítima necesita más
+
+    limite-api:
+      rateLimit:
+        average: 20                   # peticiones por segundo y por IP
+        burst: 40
+
+    limite-identidad:
+      rateLimit:
+        average: 5                    # más estricto en login: frena fuerza bruta
+        burst: 15
+
+
+  services:
+    identidad:
+      loadBalancer:
+        servers:
+          - url: "http://identidad:8080"
+        passHostHeader: true
+
+    empleados:
+      loadBalancer:
+        serversTransport: mtls-empleados
+        servers:
+          - url: "https://empleados:8443"
+        healthCheck:
+          path: /salud
+          interval: 15s
+
+    fichajes:
+      loadBalancer:
+        serversTransport: mtls-fichajes
+        servers:
+          - url: "https://fichajes:8443"
+        healthCheck:
+          path: /salud
+          interval: 15s
+
+    frontend:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:8080"
+
+  # mTLS gateway -> microservicios: el gateway presenta su certificado de cliente
+  # y comprueba que el servicio presenta uno firmado por la CA interna con su nombre.
+  serversTransports:
+    mtls-empleados:
+      serverName: empleados
+      rootCAs: [/run/secrets/ca_interna]
+      certificates:
+        - certFile: /run/secrets/tls_gateway_cert
+          keyFile: /run/secrets/tls_gateway_clave
+    mtls-fichajes:
+      serverName: fichajes
+      rootCAs: [/run/secrets/ca_interna]
+      certificates:
+        - certFile: /run/secrets/tls_gateway_cert
+          keyFile: /run/secrets/tls_gateway_clave
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS13
+      sniStrict: false
+  certificates:
+    - certFile: /run/secrets/tls_publico_cert
+      keyFile: /run/secrets/tls_publico_clave

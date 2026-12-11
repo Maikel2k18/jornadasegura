@@ -1,0 +1,259 @@
+# JornadaSegura — despliegue completo en local con un solo comando:
+#   ./scripts/generar_secretos.sh && docker compose up -d --build
+#
+# Solo el gateway publica puertos. Cada servicio está en las redes que necesita
+# y nada más; las redes "internal" no tienen salida a Internet.
+
+name: jornadasegura
+
+x-endurecido: &endurecido
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]   # ningún proceso puede ganar privilegios (setuid)
+  cap_drop: [ALL]                              # sin capacidades del kernel que no hagan falta
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-entorno-api: &entorno-api
+  ENTORNO: ${ENTORNO:-produccion}
+  KEYCLOAK_JWKS_URL: http://identidad:8080/auth/realms/jornadasegura/protocol/openid-connect/certs
+  KEYCLOAK_EMISOR: https://localhost/auth/realms/jornadasegura
+  JWT_AUDIENCIA: jornadasegura-api
+  REDIS_URL: redis://redis:6379/0
+  REDIS_CLAVE_FILE: /run/secrets/redis_clave
+  BD_PUERTO: "5432"
+
+services:
+  # ------------------------------------------------------------ entrada
+  gateway:
+    <<: *endurecido
+    image: traefik:v3.2
+    user: "65532:65532"
+    read_only: true
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ./gateway/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./gateway/dinamico.yml:/etc/traefik/dinamico.yml:ro
+    secrets: [ca_interna, tls_gateway_cert, tls_gateway_clave, tls_publico_cert, tls_publico_clave]
+    networks: [red_publica, red_identidad, red_servicios]
+    depends_on:
+      empleados: { condition: service_healthy }
+      fichajes: { condition: service_healthy }
+      identidad: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--configFile=/etc/traefik/traefik.yml"]
+      interval: 15s
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 256M } }
+
+  frontend:
+    <<: *endurecido
+    build: ./frontend
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx]
+    networks: [red_publica]
+    deploy:
+      resources: { limits: { cpus: "0.25", memory: 64M } }
+
+  # ------------------------------------------------------------ identidad
+  identidad:
+    <<: *endurecido
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://bd_identidad:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HTTP_ENABLED: "true"            # HTTP solo dentro de la red interna; fuera, TLS en el gateway
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://localhost/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"  # los servicios bajan el JWKS por la red interna
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      # Valores que el realm importado usa como ${...}
+      JS_SECRETO_SVC_EMPLEADOS: ${JS_SECRETO_SVC_EMPLEADOS}
+      JS_CLAVE_DEMO: ${JS_CLAVE_DEMO}
+      JS_OTP_DEMO: ${JS_OTP_DEMO}
+    volumes:
+      - ./identidad/realm-jornadasegura.json:/opt/keycloak/data/import/realm-jornadasegura.json:ro
+    networks: [red_identidad, red_bd_identidad]
+    depends_on:
+      bd_identidad: { condition: service_healthy }
+    healthcheck:
+      # La imagen no trae curl: abrimos el puerto de gestión con bash.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 15s
+      start_period: 90s
+      retries: 10
+    deploy:
+      resources: { limits: { cpus: "1.0", memory: 1G } }
+
+  bd_identidad:
+    <<: *endurecido
+    image: postgres:16-alpine
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # las justas para que arranque PostgreSQL
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/bd_identidad
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+    secrets: [bd_identidad]
+    volumes: [datos_identidad:/var/lib/postgresql/data]
+    networks: [red_bd_identidad]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "keycloak"], interval: 10s }
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 512M } }
+
+  # ------------------------------------------------------------ microservicios
+  empleados:
+    <<: *endurecido
+    build: { context: ./servicios, dockerfile: empleados/Dockerfile }
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      <<: *entorno-api
+      SERVICIO: empleados
+      BD_HOST: bd_empleados
+      BD_NOMBRE: empleados
+      BD_USUARIO: empleados_app
+      BD_CLAVE_FILE: /run/secrets/bd_empleados_app
+      CIFRADO_CLAVE_FILE: /run/secrets/cifrado_empleados
+      KEYCLOAK_URL_INTERNA: http://identidad:8080/auth
+      KEYCLOAK_SECRETO_SERVICIO_FILE: /run/secrets/svc_empleados
+    secrets: [bd_empleados_app, cifrado_empleados, svc_empleados, redis_clave,
+              ca_interna, tls_empleados_cert, tls_empleados_clave]
+    networks: [red_servicios, red_identidad, red_bd_empleados]
+    depends_on:
+      bd_empleados: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      identidad: { condition: service_healthy }
+    healthcheck: &salud-api
+      test: ["CMD", "python", "-c", "import os,ssl,urllib.request as u;s=os.environ['SERVICIO'];c=ssl.create_default_context(cafile='/run/secrets/ca_interna');c.load_cert_chain(f'/run/secrets/tls_{s}_cert',f'/run/secrets/tls_{s}_clave');u.urlopen('https://localhost:8443/salud',context=c,timeout=3)"]
+      interval: 15s
+      start_period: 20s
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 256M } }
+
+  fichajes:
+    <<: *endurecido
+    build: { context: ./servicios, dockerfile: fichajes/Dockerfile }
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      <<: *entorno-api
+      SERVICIO: fichajes
+      BD_HOST: bd_fichajes
+      BD_NOMBRE: fichajes
+      BD_USUARIO: fichajes_app
+      BD_CLAVE_FILE: /run/secrets/bd_fichajes_app
+      HMAC_CLAVE_FILE: /run/secrets/hmac_fichajes
+    secrets: [bd_fichajes_app, hmac_fichajes, redis_clave,
+              ca_interna, tls_fichajes_cert, tls_fichajes_clave]
+    networks: [red_servicios, red_identidad, red_bd_fichajes]
+    depends_on:
+      bd_fichajes: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      identidad: { condition: service_healthy }
+    healthcheck: *salud-api
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 256M } }
+
+  redis:
+    <<: *endurecido
+    image: redis:7-alpine
+    user: "999:999"
+    read_only: true
+    # Sin persistencia: la lista de revocados solo vive mientras duran los tokens.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$(cat /run/secrets/redis_clave)\" --save '' --appendonly no --protected-mode yes"]
+    secrets: [redis_clave]
+    networks: [red_servicios]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis_clave)\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+    deploy:
+      resources: { limits: { cpus: "0.25", memory: 64M } }
+
+  # ------------------------------------------------------------ datos
+  bd_empleados:
+    <<: *endurecido
+    image: postgres:16-alpine
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: empleados
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/bd_empleados_super
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+      CLAVE_PROPIETARIO_FILE: /run/secrets/bd_empleados_propietario
+      CLAVE_APP_FILE: /run/secrets/bd_empleados_app
+    secrets: [bd_empleados_super, bd_empleados_propietario, bd_empleados_app]
+    volumes:
+      - datos_empleados:/var/lib/postgresql/data
+      - ./bd/empleados/01_init.sh:/docker-entrypoint-initdb.d/01_init.sh:ro
+      - ./bd/empleados/esquema.sql:/esquema/esquema.sql:ro
+    networks: [red_bd_empleados]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "empleados"], interval: 10s }
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 512M } }
+
+  bd_fichajes:
+    <<: *endurecido
+    image: postgres:16-alpine
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: fichajes
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/bd_fichajes_super
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+      CLAVE_PROPIETARIO_FILE: /run/secrets/bd_fichajes_propietario
+      CLAVE_APP_FILE: /run/secrets/bd_fichajes_app
+    secrets: [bd_fichajes_super, bd_fichajes_propietario, bd_fichajes_app]
+    volumes:
+      - datos_fichajes:/var/lib/postgresql/data
+      - ./bd/fichajes/01_init.sh:/docker-entrypoint-initdb.d/01_init.sh:ro
+      - ./bd/fichajes/esquema.sql:/esquema/esquema.sql:ro
+    networks: [red_bd_fichajes]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-d", "fichajes"], interval: 10s }
+    deploy:
+      resources: { limits: { cpus: "0.50", memory: 512M } }
+
+networks:
+  red_publica: {}                          # la única con salida: gateway y frontend
+  red_identidad: { internal: true }        # gateway y APIs <-> Keycloak
+  red_servicios: { internal: true }        # gateway <-> APIs, APIs <-> Redis
+  red_bd_identidad: { internal: true }     # Keycloak <-> su BD
+  red_bd_empleados: { internal: true }     # Empleados <-> su BD (Fichajes no la ve)
+  red_bd_fichajes: { internal: true }      # Fichajes <-> su BD (Empleados no la ve)
+
+volumes:
+  datos_identidad:
+  datos_empleados:
+  datos_fichajes:
+
+# Docker secrets: se montan como ficheros en /run/secrets, nunca van en la imagen.
+secrets:
+  bd_identidad: { file: ./secretos/bd_identidad.txt }
+  bd_empleados_super: { file: ./secretos/bd_empleados_super.txt }
+  bd_empleados_propietario: { file: ./secretos/bd_empleados_propietario.txt }
+  bd_empleados_app: { file: ./secretos/bd_empleados_app.txt }
+  bd_fichajes_super: { file: ./secretos/bd_fichajes_super.txt }
+  bd_fichajes_propietario: { file: ./secretos/bd_fichajes_propietario.txt }
+  bd_fichajes_app: { file: ./secretos/bd_fichajes_app.txt }
+  redis_clave: { file: ./secretos/redis.txt }
+  svc_empleados: { file: ./secretos/svc_empleados.txt }
+  hmac_fichajes: { file: ./secretos/hmac_fichajes.txt }
+  cifrado_empleados: { file: ./secretos/cifrado_empleados.txt }
+  ca_interna: { file: ./secretos/certs/ca.crt }
+  tls_gateway_cert: { file: ./secretos/certs/gateway-cliente.crt }
+  tls_gateway_clave: { file: ./secretos/certs/gateway-cliente.key }
+  tls_publico_cert: { file: ./secretos/certs/localhost.crt }
+  tls_publico_clave: { file: ./secretos/certs/localhost.key }
+  tls_empleados_cert: { file: ./secretos/certs/empleados.crt }
+  tls_empleados_clave: { file: ./secretos/certs/empleados.key }
+  tls_fichajes_cert: { file: ./secretos/certs/fichajes.crt }
+  tls_fichajes_clave: { file: ./secretos/certs/fichajes.key }

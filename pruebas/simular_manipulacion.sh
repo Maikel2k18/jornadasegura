@@ -11,14 +11,35 @@
 # Uso:  ./pruebas/simular_manipulacion.sh [--no-restaurar]
 set -uo pipefail
 
-PSQL=${PSQL:-"docker compose exec -T bd_fichajes psql -v ON_ERROR_STOP=0 -q -d fichajes"}
+cd "$(dirname "$0")/.."
+
+# Dentro del contenedor PostgreSQL también pide contraseña en las conexiones
+# locales (scram-sha-256), así que cada usuario usa la suya de secretos/.
+clave_de() {
+  case "$1" in
+    postgres)             cat secretos/bd_fichajes_super.txt ;;
+    fichajes_app)         cat secretos/bd_fichajes_app.txt ;;
+    fichajes_propietario) cat secretos/bd_fichajes_propietario.txt ;;
+  esac
+}
 
 sql() {  # sql <usuario> <consulta>
-  $PSQL -U "$1" -At -c "$2" 2>&1 | sed 's/^/    /'
+  if [ -n "${PSQL:-}" ]; then
+    # Para ejecutarlo fuera de Docker: PSQL="psql -h ... -p ..." (contraseñas en ~/.pgpass)
+    $PSQL -U "$1" -At -c "$2"
+  else
+    # </dev/null: si algo pidiera datos por teclado, que falle en vez de quedarse esperando.
+    docker compose exec -T -e PGPASSWORD="$(clave_de "$1")" bd_fichajes \
+      psql -v ON_ERROR_STOP=0 -q -d fichajes -U "$1" -At -c "$2" </dev/null
+  fi 2>&1 | sed 's/^/    /'
 }
 
 ID=$(sql postgres "SELECT max(id) FROM jornada.registros WHERE tipo <> 'correccion'" | tr -d ' ')
-[ -n "$ID" ] || { echo "No hay fichajes todavía: ficha alguno desde la app."; exit 1; }
+if ! [[ "$ID" =~ ^[0-9]+$ ]]; then
+  echo "No se pudo consultar la base de datos de Fichajes (¿está levantado el sistema?):"
+  echo "$ID"
+  exit 1
+fi
 ORIGINAL=$(sql postgres "SELECT momento FROM jornada.registros WHERE id = $ID" | sed 's/^ *//')
 EMPRESA=$(sql postgres "SELECT empresa_id FROM jornada.registros WHERE id = $ID" | tr -d ' ')
 echo "Registro elegido: nº $ID, momento original $ORIGINAL"

@@ -43,18 +43,20 @@ Llavero → «Confiar siempre»), o acepta el aviso solo en tu equipo de desarro
 
 ### Usuarios de demostración
 
-La contraseña de todos está en `secretos/clave_demo.txt`.
+`generar_secretos.sh` imprime al terminar la contraseña común de todos ellos (es aleatoria y
+distinta en cada equipo; también está en `secretos/clave_demo.txt`).
 
-| Usuario | Rol | Empresa |
+| Usuario | Rol | Notas |
 |---|---|---|
-| `ana.admin` | administrador (pide TOTP) | Eventos del Sur Demo |
-| `carlos.encargado` | encargado (pide TOTP) | Eventos del Sur Demo |
-| `lucia.empleada`, `pablo.empleado` | empleado | Eventos del Sur Demo |
-| `ines.auditora` | auditor (solo lectura) | Eventos del Sur Demo |
-| `marta.otra` | empleado | Hostelería Ejemplo Demo (para probar el aislamiento) |
+| `lucia.empleada`, `pablo.empleado` | empleado | |
+| `ines.auditora` | auditor (solo lectura) | |
+| `marta.otra` | empleado de **otra empresa** | Para comprobar el aislamiento entre empresas |
+| `carlos.encargado` | encargado | La primera vez Keycloak muestra un **QR** para configurar el doble factor |
+| `ana.admin` | administrador | Igual: QR la primera vez y código TOTP después |
+| `prueba.admin`, `prueba.encargado` | administrador, encargado | Solo para las pruebas automáticas (TOTP preconfigurado) |
 
-Para el código TOTP, añade en tu app de autenticación (Google Authenticator, Aegis…) la clave que
-imprime `generar_secretos.sh` al terminar.
+Para el QR sirve cualquier app de autenticación (Google Authenticator, Microsoft Authenticator,
+Aegis, FreeOTP). Keycloak no acepta el mismo código dos veces y bloquea el usuario tras 5 fallos.
 
 ### En Windows (Git Bash)
 
@@ -77,7 +79,7 @@ convirtiera a CRLF, los scripts que crean las bases de datos fallarían dentro d
 cd servicios/fichajes && pip install -r requirements.txt pytest && pytest -v
 cd servicios/empleados && pip install -r requirements.txt pytest && pytest -v
 
-# Integración y seguridad contra el sistema levantado (25 pruebas, etiquetadas con STRIDE)
+# Integración y seguridad contra el sistema levantado (27 pruebas, etiquetadas con STRIDE)
 pip install pytest httpx pyotp beautifulsoup4
 pytest -v pruebas/test_integracion.py
 

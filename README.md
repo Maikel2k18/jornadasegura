@@ -72,6 +72,21 @@ Aegis, FreeOTP). Keycloak no acepta el mismo código dos veces y bloquea el usua
 El fichero `.gitattributes` obliga a usar finales de línea de Linux: si Git para Windows los
 convirtiera a CRLF, los scripts que crean las bases de datos fallarían dentro del contenedor.
 
+### Datos de demostración (opcional)
+
+Con el sistema recién levantado, esto añade 6 empleados más y dos semanas de fichajes
+(con pausas, horas extra y correcciones aprobadas y pendientes) para que la app no esté vacía:
+
+```bash
+./scripts/sembrar_demo.sh
+```
+
+Los fichajes con fecha pasada no se pueden crear por la API (la hora la pone el servidor), así
+que el script escribe dentro del contenedor de Fichajes calculando cada huella con la clave
+HMAC. Por eso **solo sirve en un sistema recién creado**: si ya hay fichajes, se niega, para que
+no pueda usarse para reescribir un historial real. Para volver a empezar:
+`docker compose down -v && docker compose up -d`.
+
 ## Pruebas
 
 ```bash

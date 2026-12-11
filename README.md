@@ -21,7 +21,7 @@ Proyecto de Ingeniería III · Grado en Ingeniería de la Ciberseguridad · Univ
 ## Requisitos
 
 - Docker Desktop (o Docker Engine) con Docker Compose v2
-- `openssl` y `python3` (vienen con macOS y la mayoría de Linux)
+- `openssl` (viene con macOS, Linux y Git Bash)
 - Puertos 80 y 443 libres
 
 ## Despliegue
@@ -55,6 +55,20 @@ La contraseña de todos está en `secretos/clave_demo.txt`.
 
 Para el código TOTP, añade en tu app de autenticación (Google Authenticator, Aegis…) la clave que
 imprime `generar_secretos.sh` al terminar.
+
+### En Windows (Git Bash)
+
+1. Docker Desktop instalado y arrancado (motor WSL 2).
+2. Clona o descomprime el proyecto en una carpeta normal, por ejemplo `C:\proyectos\jornadasegura`.
+   Evita Escritorio y Documentos si están sincronizados con OneDrive: Docker da problemas montando
+   ficheros desde ahí.
+3. Abre **Git Bash** en esa carpeta y ejecuta los mismos comandos:
+   `./scripts/generar_secretos.sh` y `docker compose up -d --build`.
+4. Para confiar en el certificado: doble clic en `secretos\certs\ca.crt` → Instalar certificado →
+   Usuario actual → *Entidades de certificación raíz de confianza*. Reinicia el navegador.
+
+El fichero `.gitattributes` obliga a usar finales de línea de Linux: si Git para Windows los
+convirtiera a CRLF, los scripts que crean las bases de datos fallarían dentro del contenedor.
 
 ## Pruebas
 

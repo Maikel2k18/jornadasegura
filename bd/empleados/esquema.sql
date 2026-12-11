@@ -118,7 +118,11 @@ INSERT INTO plantilla.empleados (id, empresa_id, centro_id, nombre, apellidos, e
     ('a0000000-0000-4000-8000-000000000002', '7b1f3c2a-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Carlos', 'Encargado Demo', 'carlos.encargado@jornadasegura.test', 'encargado'),
     ('a0000000-0000-4000-8000-000000000003', '7b1f3c2a-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Lucía', 'Empleada Demo', 'lucia.empleada@jornadasegura.test', 'empleado'),
     ('a0000000-0000-4000-8000-000000000004', '7b1f3c2a-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002', 'Pablo', 'Empleado Demo', 'pablo.empleado@jornadasegura.test', 'empleado'),
-    ('a0000000-0000-4000-8000-000000000005', '7b1f3c2a-0000-4000-8000-000000000001', NULL, 'Inés', 'Auditora Demo', 'ines.auditora@jornadasegura.test', 'auditor');
+    ('a0000000-0000-4000-8000-000000000005', '7b1f3c2a-0000-4000-8000-000000000001', NULL, 'Inés', 'Auditora Demo', 'ines.auditora@jornadasegura.test', 'auditor'),
+    -- Usuarios que solo usan las pruebas automáticas: tienen el TOTP ya configurado
+    -- para que los tests no choquen con el móvil de quien hace la demo con Ana y Carlos.
+    ('a0000000-0000-4000-8000-000000000007', '7b1f3c2a-0000-4000-8000-000000000001', NULL, 'Admin', 'Pruebas Automáticas', 'prueba.admin@jornadasegura.test', 'administrador'),
+    ('a0000000-0000-4000-8000-000000000008', '7b1f3c2a-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002', 'Encargado', 'Pruebas Automáticas', 'prueba.encargado@jornadasegura.test', 'encargado');
 
 -- Segunda empresa: sirve para demostrar que una empresa no ve los datos de otra.
 INSERT INTO plantilla.empresas (id, nombre, cif) VALUES

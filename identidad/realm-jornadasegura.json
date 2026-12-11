@@ -10,9 +10,10 @@
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
   "internationalizationEnabled": true,
-  "supportedLocales": ["es"],
+  "supportedLocales": [
+    "es"
+  ],
   "defaultLocale": "es",
-
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 5,
@@ -21,22 +22,18 @@
   "maxDeltaTimeSeconds": 43200,
   "minimumQuickLoginWaitSeconds": 60,
   "quickLoginCheckMilliSeconds": 1000,
-
   "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3) and maxLength(128)",
-
   "accessTokenLifespan": 600,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "defaultSignatureAlgorithm": "RS256",
-
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
   "otpPolicyLookAheadWindow": 1,
-
   "browserSecurityHeaders": {
     "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
     "xContentTypeOptions": "nosniff",
@@ -44,34 +41,52 @@
     "strictTransportSecurity": "max-age=31536000; includeSubDomains",
     "xFrameOptions": "SAMEORIGIN"
   },
-
   "eventsEnabled": true,
   "eventsExpiration": 2592000,
-  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "CODE_TO_TOKEN_ERROR", "UPDATE_TOTP", "UPDATE_PASSWORD"],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "CODE_TO_TOKEN",
+    "CODE_TO_TOKEN_ERROR",
+    "UPDATE_TOTP",
+    "UPDATE_PASSWORD"
+  ],
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
-
   "roles": {
     "realm": [
-      { "name": "empleado", "description": "Ficha su jornada y consulta sus registros" },
-      { "name": "encargado", "description": "Supervisa a su equipo y resuelve correcciones" },
-      { "name": "administrador", "description": "Gestiona la plantilla de su empresa" },
-      { "name": "auditor", "description": "Solo lectura y verificación de integridad (p. ej. Inspección)" }
+      {
+        "name": "empleado",
+        "description": "Ficha su jornada y consulta sus registros"
+      },
+      {
+        "name": "encargado",
+        "description": "Supervisa a su equipo y resuelve correcciones"
+      },
+      {
+        "name": "administrador",
+        "description": "Gestiona la plantilla de su empresa"
+      },
+      {
+        "name": "auditor",
+        "description": "Solo lectura y verificación de integridad (p. ej. Inspección)"
+      }
     ]
   },
-
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {
         "providerId": "declarative-user-profile",
         "subComponents": {},
         "config": {
-          "kc.user.profile.config": ["{\"unmanagedAttributePolicy\":\"ADMIN_VIEW\",\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"empresa_id\",\"displayName\":\"Empresa\",\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f-]{36}$\",\"error-message\":\"empresa_id no válido\"}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[]}"]
+          "kc.user.profile.config": [
+            "{\"unmanagedAttributePolicy\":\"ADMIN_VIEW\",\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"empresa_id\",\"displayName\":\"Empresa\",\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f-]{36}$\",\"error-message\":\"empresa_id no válido\"}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[]}"
+          ]
         }
       }
     ]
   },
-
   "clients": [
     {
       "clientId": "jornadasegura-web",
@@ -85,14 +100,23 @@
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
       "fullScopeAllowed": true,
-      "redirectUris": ["https://localhost/*"],
-      "webOrigins": ["https://localhost"],
+      "redirectUris": [
+        "https://localhost/*"
+      ],
+      "webOrigins": [
+        "https://localhost"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "https://localhost/*",
         "access.token.lifespan": "600"
       },
-      "defaultClientScopes": ["profile", "email", "roles", "basic"],
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "basic"
+      ],
       "optionalClientScopes": [],
       "protocolMappers": [
         {
@@ -136,20 +160,29 @@
       "protocol": "openid-connect"
     }
   ],
-
   "clientScopeMappings": {
     "realm-management": [
-      { "client": "svc-empleados", "roles": ["manage-users", "view-users", "query-users"] }
+      {
+        "client": "svc-empleados",
+        "roles": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
     ]
   },
-
   "users": [
     {
       "username": "service-account-svc-empleados",
       "enabled": true,
       "serviceAccountClientId": "svc-empleados",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users"]
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
       }
     },
     {
@@ -160,15 +193,19 @@
       "firstName": "Ana",
       "lastName": "Admin Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
-      "realmRoles": ["administrador"],
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "administrador"
+      ],
       "credentials": [
-        { "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false },
         {
-          "type": "otp",
-          "userLabel": "Demo",
-          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
-          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
         }
       ]
     },
@@ -180,15 +217,19 @@
       "firstName": "Carlos",
       "lastName": "Encargado Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
-      "realmRoles": ["encargado"],
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "encargado"
+      ],
       "credentials": [
-        { "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false },
         {
-          "type": "otp",
-          "userLabel": "Demo",
-          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
-          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
         }
       ]
     },
@@ -200,9 +241,21 @@
       "firstName": "Lucía",
       "lastName": "Empleada Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
-      "realmRoles": ["empleado"],
-      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "empleado"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        }
+      ]
     },
     {
       "id": "a0000000-0000-4000-8000-000000000004",
@@ -212,9 +265,21 @@
       "firstName": "Pablo",
       "lastName": "Empleado Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
-      "realmRoles": ["empleado"],
-      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "empleado"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        }
+      ]
     },
     {
       "id": "a0000000-0000-4000-8000-000000000005",
@@ -224,9 +289,21 @@
       "firstName": "Inés",
       "lastName": "Auditora Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
-      "realmRoles": ["auditor"],
-      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "auditor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        }
+      ]
     },
     {
       "id": "a0000000-0000-4000-8000-000000000006",
@@ -236,17 +313,99 @@
       "firstName": "Marta",
       "lastName": "Otra Empresa Demo",
       "enabled": true,
-      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000002"] },
-      "realmRoles": ["empleado"],
-      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000002"
+        ]
+      },
+      "realmRoles": [
+        "empleado"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000007",
+      "username": "prueba.admin",
+      "email": "prueba.admin@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Pruebas Automáticas",
+      "enabled": true,
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "administrador"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Demo",
+          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "username": "prueba.encargado",
+      "email": "prueba.encargado@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Encargado",
+      "lastName": "Pruebas Automáticas",
+      "enabled": true,
+      "attributes": {
+        "empresa_id": [
+          "7b1f3c2a-0000-4000-8000-000000000001"
+        ]
+      },
+      "realmRoles": [
+        "encargado"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${JS_CLAVE_DEMO}",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Demo",
+          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
     }
   ],
-
   "authenticatorConfig": [
-    { "alias": "es-encargado", "config": { "condUserRole": "encargado", "negate": "false" } },
-    { "alias": "es-administrador", "config": { "condUserRole": "administrador", "negate": "false" } }
+    {
+      "alias": "es-encargado",
+      "config": {
+        "condUserRole": "encargado",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "es-administrador",
+      "config": {
+        "condUserRole": "administrador",
+        "negate": "false"
+      }
+    }
   ],
-
   "authenticationFlows": [
     {
       "alias": "navegador-jornadasegura",
@@ -255,8 +414,20 @@
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false },
-        { "authenticatorFlow": true, "requirement": "ALTERNATIVE", "priority": 20, "flowAlias": "formularios-jornadasegura", "userSetupAllowed": false }
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "flowAlias": "formularios-jornadasegura",
+          "userSetupAllowed": false
+        }
       ]
     },
     {
@@ -266,9 +437,27 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "auth-username-password-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
-        { "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 20, "flowAlias": "mfa-encargado", "userSetupAllowed": false },
-        { "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 30, "flowAlias": "mfa-administrador", "userSetupAllowed": false }
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "flowAlias": "mfa-encargado",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "flowAlias": "mfa-administrador",
+          "userSetupAllowed": false
+        }
       ]
     },
     {
@@ -277,8 +466,21 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "conditional-user-role", "authenticatorConfig": "es-encargado", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
-        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "es-encargado",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
       ]
     },
     {
@@ -287,8 +489,21 @@
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "conditional-user-role", "authenticatorConfig": "es-administrador", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
-        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "es-administrador",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
       ]
     }
   ],

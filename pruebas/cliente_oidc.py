@@ -82,6 +82,9 @@ def obtener_token(usuario: str, clave: str | None = None, con_totp: bool = True,
         })
         r = _seguir_keycloak(http, http.post(_formulario(r.text, "kc-form-login"),
                              data={"username": usuario, "password": clave or clave_demo()}))
+        if r.status_code == 200 and "kc-totp-settings-form" in r.text:
+            # Responsable sin doble factor todavía: Keycloak le enseña el QR para configurarlo.
+            raise PermissionError("Keycloak exige configurar el doble factor (muestra el QR)")
         if r.status_code == 200 and "kc-otp-login-form" in r.text:
             if not con_totp:
                 raise PermissionError("Keycloak exige el segundo factor")

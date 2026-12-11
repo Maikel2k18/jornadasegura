@@ -25,7 +25,9 @@ LUCIA = "a0000000-0000-4000-8000-000000000003"
 @pytest.fixture(scope="module")
 def tokens():
     resultado = {}
-    for u in ["lucia.empleada", "carlos.encargado", "ana.admin", "ines.auditora", "marta.otra"]:
+    # Los responsables de las pruebas tienen el TOTP preconfigurado; ana.admin y
+    # carlos.encargado se reservan para la demo con el QR en el móvil.
+    for u in ["lucia.empleada", "prueba.encargado", "prueba.admin", "ines.auditora", "marta.otra"]:
         resultado[u] = obtener_token(u)
         time.sleep(1)  # respetamos el límite de peticiones del login en el gateway
     return resultado
@@ -69,7 +71,14 @@ def test_token_alg_none_401(tokens):
 def test_mfa_obligatorio_para_encargado():
     """[S] Un encargado no obtiene token solo con la contraseña."""
     with pytest.raises(PermissionError, match="segundo factor"):
-        obtener_token("carlos.encargado", con_totp=False)
+        obtener_token("prueba.encargado", con_totp=False)
+
+
+@pytest.mark.parametrize("usuario", ["ana.admin", "carlos.encargado"])
+def test_responsable_sin_totp_debe_configurarlo(usuario):
+    """[S] Un responsable sin doble factor no entra: o configura el TOTP (QR) o, si ya lo tiene, se le pide."""
+    with pytest.raises(PermissionError, match="configurar el doble factor|segundo factor"):
+        obtener_token(usuario, con_totp=False)
 
 
 def test_contrasena_incorrecta_rechazada():
@@ -138,7 +147,7 @@ def test_aislamiento_entre_empresas(tokens):
 
 def test_listado_de_plantilla_no_expone_dni(tokens):
     """[I] El listado de empleados no incluye el DNI (minimización)."""
-    empleados = api(tokens, "ana.admin").get("/api/v1/empleados").json()
+    empleados = api(tokens, "prueba.admin").get("/api/v1/empleados").json()
     assert empleados and all("dni" not in e and "dni_cifrado" not in e for e in empleados)
 
 
@@ -179,7 +188,7 @@ def test_flujo_de_correccion_completo(tokens):
     s = lucia.post("/api/v1/correcciones", json={
         "registro_id": original["id"], "momento_propuesto": propuesta, "motivo": "Llegué antes y olvidé fichar"})
     assert s.status_code == 201, s.text
-    r = api(tokens, "carlos.encargado").post(f"/api/v1/correcciones/{s.json()['id']}/resolver", json={"aprobar": True})
+    r = api(tokens, "prueba.encargado").post(f"/api/v1/correcciones/{s.json()['id']}/resolver", json={"aprobar": True})
     assert r.status_code == 200 and r.json()["estado"] == "aprobada"
     registros = lucia.get("/api/v1/fichajes/mios").json()
     assert any(x["id"] == original["id"] and x["momento"] == original["momento"] for x in registros)
@@ -188,12 +197,12 @@ def test_flujo_de_correccion_completo(tokens):
 
 def test_encargado_no_aprueba_sus_propias_correcciones(tokens):
     """[E/R] Separación de funciones."""
-    carlos = api(tokens, "carlos.encargado")
-    f = fichar_lo_que_toque(carlos)
-    s = carlos.post("/api/v1/correcciones", json={
+    encargado = api(tokens, "prueba.encargado")
+    f = fichar_lo_que_toque(encargado)
+    s = encargado.post("/api/v1/correcciones", json={
         "registro_id": f["id"], "momento_propuesto": datetime.now(timezone.utc).isoformat(), "motivo": "Prueba propia"})
     assert s.status_code == 201
-    assert carlos.post(f"/api/v1/correcciones/{s.json()['id']}/resolver", json={"aprobar": True}).status_code == 403
+    assert encargado.post(f"/api/v1/correcciones/{s.json()['id']}/resolver", json={"aprobar": True}).status_code == 403
 
 
 # ---------------------------------------------------------------- Auditoría
@@ -207,7 +216,7 @@ def test_verificacion_de_integridad(tokens):
 # ------------------------------------------------------- Alta y baja (ciclo de vida)
 def test_alta_primer_acceso_y_baja_con_corte_inmediato(tokens):
     """[S/E] Alta por invitación, cambio obligatorio de contraseña y baja con revocación instantánea."""
-    admin = api(tokens, "ana.admin")
+    admin = api(tokens, "prueba.admin")
     correo = f"prueba.{secrets.token_hex(3)}@eventosdelsur-demo.es"
     alta = admin.post("/api/v1/empleados", json={
         "nombre": "Prueba", "apellidos": "Integración", "email": correo, "rol": "empleado", "dni": "12345678Z"})

@@ -45,7 +45,10 @@ CREATE TABLE registros (
         (tipo = 'correccion' AND corrige_a IS NOT NULL AND momento_corregido IS NOT NULL AND motivo IS NOT NULL)
         OR (tipo <> 'correccion' AND corrige_a IS NULL AND momento_corregido IS NULL)
     ),
-    CONSTRAINT hash_hex CHECK (hash ~ '^[0-9a-f]{64}$' AND hash_anterior ~ '^[0-9a-f]{64}$')
+    CONSTRAINT hash_hex CHECK (hash ~ '^[0-9a-f]{64}$' AND hash_anterior ~ '^[0-9a-f]{64}$'),
+    -- Dos registros no pueden colgar del mismo anterior: la cadena de cada
+    -- empresa nunca se bifurca, ni siquiera con fichajes simultáneos.
+    CONSTRAINT cadena_sin_bifurcar UNIQUE (empresa_id, hash_anterior)
 );
 CREATE INDEX idx_registros_empresa_id ON registros (empresa_id, id);
 CREATE INDEX idx_registros_empleado ON registros (empleado_id, momento);

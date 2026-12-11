@@ -67,7 +67,7 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://bd_identidad:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?falta el fichero .env; ejecuta ./scripts/generar_secretos.sh}
       KC_HTTP_ENABLED: "true"            # HTTP solo dentro de la red interna; fuera, TLS en el gateway
       KC_HTTP_RELATIVE_PATH: /auth
       KC_PROXY_HEADERS: xforwarded
@@ -75,11 +75,11 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"  # los servicios bajan el JWKS por la red interna
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?falta el fichero .env; ejecuta ./scripts/generar_secretos.sh}
       # Valores que el realm importado usa como ${...}
-      JS_SECRETO_SVC_EMPLEADOS: ${JS_SECRETO_SVC_EMPLEADOS}
-      JS_CLAVE_DEMO: ${JS_CLAVE_DEMO}
-      JS_OTP_DEMO: ${JS_OTP_DEMO}
+      JS_SECRETO_SVC_EMPLEADOS: ${JS_SECRETO_SVC_EMPLEADOS:?falta el fichero .env; ejecuta ./scripts/generar_secretos.sh}
+      JS_CLAVE_DEMO: ${JS_CLAVE_DEMO:?falta el fichero .env; ejecuta ./scripts/generar_secretos.sh}
+      JS_OTP_DEMO: ${JS_OTP_DEMO:?falta el fichero .env; ejecuta ./scripts/generar_secretos.sh}
     volumes:
       - ./identidad/realm-jornadasegura.json:/opt/keycloak/data/import/realm-jornadasegura.json:ro
     networks: [red_identidad, red_bd_identidad]

@@ -125,10 +125,15 @@ fi
 
 cat <<EOF
 
-Listo. Usuarios de demostración (contraseña común en secretos/clave_demo.txt):
-  ana.admin, carlos.encargado  -> además piden código TOTP
-  lucia.empleada, pablo.empleado, ines.auditora, marta.otra
-Para el TOTP, añade esta clave en tu app de autenticación (Google Authenticator, Aegis...).
-Keycloak guarda el secreto como texto y lo entrega en Base32, por eso se codifica aquí:
-  $(printf '%s' "$(cat "$S/otp_demo.txt")" | b32)
+Listo. Para entrar en https://localhost:
+
+  Contraseña de todos los usuarios de demo:  $(cat "$S/clave_demo.txt")
+
+  lucia.empleada, pablo.empleado   empleados
+  ines.auditora                    auditora (solo lectura)
+  marta.otra                       empleada de otra empresa (para ver el aislamiento)
+  carlos.encargado, ana.admin      encargado y administradora: la primera vez Keycloak
+                                   enseña un QR para escanear con tu app de autenticación
+
+  prueba.admin, prueba.encargado   solo para las pruebas automáticas (TOTP preconfigurado)
 EOF

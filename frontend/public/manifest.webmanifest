@@ -1,0 +1,12 @@
+{
+  "name": "JornadaSegura",
+  "short_name": "Jornada",
+  "description": "Registro de jornada y fichajes",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1b2233",
+  "theme_color": "#1b2233",
+  "icons": [{ "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -49,18 +49,23 @@ class AdminKeycloak:
                                   headers=cabeceras, **kwargs)
 
     def crear_usuario(self, *, email: str, nombre: str, apellidos: str, empresa_id: str,
-                      rol: str) -> tuple[str, str]:
-        """Crea el usuario y devuelve (id, contraseña temporal)."""
-        temporal = generar_clave_temporal()
-        acciones = ["UPDATE_PASSWORD"]
+                      rol: str, usuario: str | None = None,
+                      clave_fija: str | None = None) -> tuple[str, str]:
+        """Crea el usuario y devuelve (id, contraseña).
+
+        Por defecto la contraseña es temporal y aleatoria. clave_fija solo la usa la
+        siembra de datos de demostración (scripts/sembrar_demo.sh).
+        """
+        temporal = clave_fija or generar_clave_temporal()
+        acciones = [] if clave_fija else ["UPDATE_PASSWORD"]
         respuesta = self._peticion("POST", "/users", json={
-            "username": email, "email": email, "emailVerified": True, "enabled": True,
+            "username": usuario or email, "email": email, "emailVerified": True, "enabled": True,
             "firstName": nombre, "lastName": apellidos,
             # El empresa_id solo lo puede escribir un administrador (perfil de usuario
             # de Keycloak): el empleado no puede cambiarse de empresa desde su cuenta.
             "attributes": {"empresa_id": [empresa_id]},
             # La contraseña temporal obliga a elegir una propia en el primer acceso.
-            "credentials": [{"type": "password", "value": temporal, "temporary": True}],
+            "credentials": [{"type": "password", "value": temporal, "temporary": not clave_fija}],
             "requiredActions": acciones,
         })
         if respuesta.status_code == 409:

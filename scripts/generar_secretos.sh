@@ -7,9 +7,21 @@
 set -euo pipefail
 
 # Git Bash (Windows) convierte los argumentos que empiezan por "/" en rutas de
-# Windows y estropea el "-subj /CN=..." de openssl. Esto lo desactiva; en Linux
-# y macOS no tiene ningún efecto.
+# Windows y estropea el "-subj /CN=..." de openssl. Lo desactivamos, y por eso
+# openssl se ejecuta siempre dentro de la carpeta de certificados con nombres de
+# fichero sin ruta (el openssl de Windows no entiende rutas como /c/Users/...).
+# En Linux y macOS esta variable no tiene ningún efecto.
 export MSYS_NO_PATHCONV=1
+
+# Ejecuta openssl y, si falla, enseña el error en vez de pararse en silencio.
+ossl() {
+  local salida
+  if ! salida=$(openssl "$@" 2>&1); then
+    echo "ERROR de openssl ($1):" >&2
+    echo "$salida" >&2
+    return 1
+  fi
+}
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 S="$RAIZ/secretos"
@@ -65,23 +77,24 @@ done
 for f in "$S"/*.txt; do
   [ -d "$f" ] && rmdir "$f" && echo "  quitada la carpeta vacía $(basename "$f")"
 done
+cd "$C"
 # CA interna: firma los certificados de mTLS entre el gateway y los microservicios.
-if [ ! -s "$C/ca.crt" ]; then
-  openssl req -x509 -newkey rsa:4096 -sha256 -days 825 -nodes \
-    -keyout "$C/ca.key" -out "$C/ca.crt" -subj "/CN=JornadaSegura CA interna" \
+if [ ! -s ca.crt ]; then
+  ossl req -x509 -newkey rsa:4096 -sha256 -days 825 -nodes \
+    -keyout ca.key -out ca.crt -subj "/CN=JornadaSegura CA interna" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
-    -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+    -addext "keyUsage=critical,keyCertSign,cRLSign"
   echo "  creada la CA interna"
 fi
 
 certificado() {  # certificado <nombre> <SAN> <uso: serverAuth|clientAuth>
   local n=$1 san=$2 uso=$3
-  [ -s "$C/$n.crt" ] && return
-  openssl req -newkey rsa:2048 -nodes -keyout "$C/$n.key" -out "$C/$n.csr" -subj "/CN=$n" 2>/dev/null
-  printf "basicConstraints=critical,CA:FALSE\nsubjectAltName=%s\nextendedKeyUsage=%s\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n" "$san" "$uso" > "$C/$n.ext"
-  openssl x509 -req -in "$C/$n.csr" -CA "$C/ca.crt" -CAkey "$C/ca.key" -CAcreateserial \
-    -out "$C/$n.crt" -days 365 -sha256 -extfile "$C/$n.ext" 2>/dev/null
-  rm -f "$C/$n.csr" "$C/$n.ext"
+  [ -s "$n.crt" ] && return 0
+  ossl req -newkey rsa:2048 -nodes -keyout "$n.key" -out "$n.csr" -subj "/CN=$n"
+  printf "basicConstraints=critical,CA:FALSE\nsubjectAltName=%s\nextendedKeyUsage=%s\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n" "$san" "$uso" > "$n.ext"
+  ossl x509 -req -in "$n.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
+    -out "$n.crt" -days 365 -sha256 -extfile "$n.ext"
+  rm -f "$n.csr" "$n.ext"
   echo "  certificado $n ($uso)"
 }
 
@@ -90,6 +103,7 @@ certificado empleados "DNS:empleados,DNS:localhost" serverAuth
 certificado gateway-cliente "DNS:gateway" clientAuth
 # Certificado público para https://localhost. En producción lo pondría Let's Encrypt (ACME).
 certificado localhost "DNS:localhost,IP:127.0.0.1" serverAuth
+cd "$RAIZ"
 
 # Los contenedores corren con usuarios sin privilegios distintos del tuyo:
 # necesitan poder leer los ficheros montados como secretos.

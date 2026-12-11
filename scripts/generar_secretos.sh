@@ -6,11 +6,25 @@
 # Volver a ejecutarlo NO sobrescribe lo que ya existe (así no rompes una BD ya creada).
 set -euo pipefail
 
+# Git Bash (Windows) convierte los argumentos que empiezan por "/" en rutas de
+# Windows y estropea el "-subj /CN=..." de openssl. Esto lo desactiva; en Linux
+# y macOS no tiene ningún efecto.
+export MSYS_NO_PATHCONV=1
+
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 S="$RAIZ/secretos"
 C="$S/certs"
 mkdir -p "$C"
 umask 077
+
+# Base32 sin depender de Python (en Windows "python3" suele ser un acceso
+# directo a la Microsoft Store que no hace nada).
+b32() {
+  if command -v base32 >/dev/null 2>&1; then base32 | tr -d '\n='
+  elif command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null; then python3 -c "import base64,sys;print(base64.b32encode(sys.stdin.buffer.read()).decode().rstrip('='),end='')"
+  else python -c "import base64,sys;print(base64.b32encode(sys.stdin.buffer.read()).decode().rstrip('='),end='')"
+  fi
+}
 
 aleatorio() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
 
@@ -33,7 +47,7 @@ secreto svc_empleados 40
 secreto hmac_fichajes 64        # clave del hash encadenado: si se pierde, no se puede verificar el histórico
 secreto cifrado_empleados 48    # clave de pgcrypto para el DNI
 [ -s "$S/clave_demo.txt" ] || { echo -n "Demo-$(aleatorio 14)" > "$S/clave_demo.txt"; echo "  creado secretos/clave_demo.txt"; }
-[ -s "$S/otp_demo.txt" ] || { python3 -c "import base64,os;print(base64.b32encode(os.urandom(20)).decode(),end='')" > "$S/otp_demo.txt"; echo "  creado secretos/otp_demo.txt"; }
+[ -s "$S/otp_demo.txt" ] || { openssl rand 20 | b32 > "$S/otp_demo.txt"; echo "  creado secretos/otp_demo.txt"; }
 
 echo "== Certificados"
 # CA interna: firma los certificados de mTLS entre el gateway y los microservicios.
@@ -87,5 +101,5 @@ Listo. Usuarios de demostración (contraseña común en secretos/clave_demo.txt)
   lucia.empleada, pablo.empleado, ines.auditora, marta.otra
 Para el TOTP, añade esta clave en tu app de autenticación (Google Authenticator, Aegis...).
 Keycloak guarda el secreto como texto y lo entrega en Base32, por eso se codifica aquí:
-  $(python3 -c "import base64,sys;print(base64.b32encode(open(sys.argv[1],'rb').read().strip()).decode())" "$S/otp_demo.txt")
+  $(printf '%s' "$(cat "$S/otp_demo.txt")" | b32)
 EOF

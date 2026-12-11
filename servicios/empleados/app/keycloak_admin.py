@@ -68,14 +68,22 @@ class AdminKeycloak:
         if respuesta.status_code != 201:
             raise ErrorKeycloak(f"Keycloak rechazó el alta ({respuesta.status_code})")
         usuario_id = respuesta.headers["Location"].rsplit("/", 1)[-1]
-        self._asignar_rol(usuario_id, rol)
+        try:
+            self._asignar_rol(usuario_id, rol)
+        except ErrorKeycloak:
+            # Sin rol el alta queda a medias: borramos la cuenta para no dejar usuarios huérfanos.
+            self.eliminar_usuario(usuario_id)
+            raise
         return usuario_id, temporal
 
     def _asignar_rol(self, usuario_id: str, rol: str) -> None:
-        r = self._peticion("GET", f"/roles/{rol}")
-        if r.status_code != 200:
-            raise ErrorKeycloak("Rol inexistente en Keycloak")
-        r = self._peticion("POST", f"/users/{usuario_id}/role-mappings/realm", json=[r.json()])
+        # Buscamos el rol entre los asignables a ese usuario: así la cuenta de servicio
+        # no necesita permiso para leer la configuración del realm (view-realm).
+        r = self._peticion("GET", f"/users/{usuario_id}/role-mappings/realm/available")
+        encontrado = [x for x in r.json() if x.get("name") == rol] if r.status_code == 200 else []
+        if not encontrado:
+            raise ErrorKeycloak("No se pudo asignar el rol")
+        r = self._peticion("POST", f"/users/{usuario_id}/role-mappings/realm", json=encontrado)
         if r.status_code != 204:
             raise ErrorKeycloak("No se pudo asignar el rol")
 

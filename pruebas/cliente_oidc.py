@@ -5,9 +5,11 @@ login y, si el rol lo exige, código TOTP). Así las pruebas no necesitan
 habilitar flujos inseguros como el "password grant".
 """
 import base64
+import ssl
 import hashlib
 import os
 import secrets
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -21,10 +23,28 @@ CLIENTE = "jornadasegura-web"
 SECRETOS = Path(os.environ.get("JS_SECRETOS", Path(__file__).resolve().parent.parent / "secretos"))
 # Certificado de la CA local para validar HTTPS sin desactivar la verificación.
 CA = os.environ.get("JS_CA", str(SECRETOS / "certs" / "ca.crt"))
+CONTEXTO_TLS = ssl.create_default_context(cafile=CA)
 
 
 def clave_demo() -> str:
     return (SECRETOS / "clave_demo.txt").read_text().strip()
+
+
+_ULTIMO_TOTP = Path(os.environ.get("TMPDIR", "/tmp")) / "jornadasegura_totp_usado.json"
+
+
+def esperar_codigo_nuevo(usuario: str) -> None:
+    """Keycloak rechaza reutilizar un código TOTP (anti-replay) y cuenta el intento
+    como fallo para el bloqueo por fuerza bruta. Si ya usamos el código de este
+    intervalo para ese usuario (aunque sea en otra ejecución), esperamos al siguiente."""
+    import json
+    usados = json.loads(_ULTIMO_TOTP.read_text()) if _ULTIMO_TOTP.exists() else {}
+    intervalo = int(time.time() // 30)
+    if usados.get(usuario) == intervalo:
+        time.sleep(30.5 - time.time() % 30)
+        intervalo = int(time.time() // 30)
+    usados[usuario] = intervalo
+    _ULTIMO_TOTP.write_text(json.dumps(usados))
 
 
 def codigo_totp() -> str:
@@ -41,22 +61,39 @@ def _formulario(html: str, id_form: str) -> str:
     return form["action"]
 
 
-def obtener_token(usuario: str, clave: str | None = None, con_totp: bool = True) -> str:
+def _seguir_keycloak(http: httpx.Client, r: httpx.Response) -> httpx.Response:
+    """Sigue las redirecciones internas de Keycloak (acciones requeridas) pero se
+    detiene en la redirección final a la aplicación, que lleva el código."""
+    while r.status_code == 302 and "/auth/realms/" in r.headers["Location"]:
+        r = http.get(r.headers["Location"])
+    return r
+
+
+def obtener_token(usuario: str, clave: str | None = None, con_totp: bool = True,
+                  nueva_clave: str | None = None) -> str:
     verificador = secrets.token_urlsafe(64)
     reto = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
     estado = secrets.token_urlsafe(16)
-    with httpx.Client(verify=CA, follow_redirects=False, timeout=15) as http:
+    with httpx.Client(verify=CONTEXTO_TLS, follow_redirects=False, timeout=15) as http:
         r = http.get(f"{REALM}/auth", params={
             "client_id": CLIENTE, "response_type": "code", "scope": "openid",
             "redirect_uri": f"{BASE}/", "state": estado,
             "code_challenge": reto, "code_challenge_method": "S256",
         })
-        r = http.post(_formulario(r.text, "kc-form-login"),
-                      data={"username": usuario, "password": clave or clave_demo()})
+        r = _seguir_keycloak(http, http.post(_formulario(r.text, "kc-form-login"),
+                             data={"username": usuario, "password": clave or clave_demo()}))
         if r.status_code == 200 and "kc-otp-login-form" in r.text:
             if not con_totp:
                 raise PermissionError("Keycloak exige el segundo factor")
-            r = http.post(_formulario(r.text, "kc-otp-login-form"), data={"otp": codigo_totp()})
+            esperar_codigo_nuevo(usuario)
+            r = _seguir_keycloak(http, http.post(_formulario(r.text, "kc-otp-login-form"),
+                                                 data={"otp": codigo_totp()}))
+        if r.status_code == 200 and "kc-passwd-update-form" in r.text:
+            # Primer acceso con contraseña temporal: Keycloak obliga a cambiarla.
+            if not nueva_clave:
+                raise PermissionError("Keycloak exige cambiar la contraseña temporal")
+            r = _seguir_keycloak(http, http.post(_formulario(r.text, "kc-passwd-update-form"),
+                                 data={"password-new": nueva_clave, "password-confirm": nueva_clave}))
         if r.status_code != 302:
             raise PermissionError(f"Login rechazado para {usuario}")
         destino = parse_qs(urlparse(r.headers["Location"]).query)
@@ -71,4 +108,4 @@ def obtener_token(usuario: str, clave: str | None = None, con_totp: bool = True)
 
 def cliente_api(token: str | None) -> httpx.Client:
     cabeceras = {"Authorization": f"Bearer {token}"} if token else {}
-    return httpx.Client(base_url=BASE, verify=CA, headers=cabeceras, timeout=15)
+    return httpx.Client(base_url=BASE, verify=CONTEXTO_TLS, headers=cabeceras, timeout=15)

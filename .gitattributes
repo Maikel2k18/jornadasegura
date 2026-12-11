@@ -1,0 +1,7 @@
+# Finales de línea de Linux (LF) siempre, también al clonar en Windows.
+# Sin esto Git para Windows convierte a CRLF y los scripts .sh que se ejecutan
+# dentro de los contenedores (p. ej. bd/*/01_init.sh) fallan con "bad interpreter".
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.svg text eol=lf

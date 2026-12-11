@@ -133,8 +133,12 @@ services:
       bd_empleados: { condition: service_healthy }
       redis: { condition: service_healthy }
       identidad: { condition: service_healthy }
+    # Docker solo comprueba que el servicio acepta conexiones en 8443. No puede pedir
+    # /salud porque el servicio exige mTLS y su propio certificado es de servidor, no de
+    # cliente (y no queremos que valga para ambas cosas). La comprobación real de /salud
+    # por mTLS la hace el gateway cada 15 s (healthCheck en gateway/dinamico.yml).
     healthcheck: &salud-api
-      test: ["CMD", "python", "-c", "import os,ssl,urllib.request as u;s=os.environ['SERVICIO'];c=ssl.create_default_context(cafile='/run/secrets/ca_interna');c.load_cert_chain(f'/run/secrets/tls_{s}_cert',f'/run/secrets/tls_{s}_clave');u.urlopen('https://localhost:8443/salud',context=c,timeout=3)"]
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8443), timeout=3).close()"]
       interval: 15s
       start_period: 20s
     deploy:

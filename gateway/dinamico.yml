@@ -81,8 +81,8 @@ http:
 
     limite-identidad:
       rateLimit:
-        average: 5                    # más estricto en login: frena fuerza bruta
-        burst: 15
+        average: 10                   # más estricto que la API; el bloqueo fino lo hace Keycloak
+        burst: 30
 
 
   services:

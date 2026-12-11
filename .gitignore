@@ -1,0 +1,16 @@
+# Secretos y claves: cada persona los genera con scripts/generar_secretos.sh
+secretos/
+.env
+*.key
+*.pem
+
+# Dependencias y compilados
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Sistema
+.DS_Store

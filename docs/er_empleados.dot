@@ -1,0 +1,42 @@
+digraph ER_empleados {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.9, pad=0.3, bgcolor="white"];
+  node  [shape=plain, fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5570", arrowsize=0.8];
+
+  subgraph cluster_emp {
+    label="BD empleados (esquema plantilla) · RLS por empresa_id"; fontsize=11; fontcolor="#24345c"; style="rounded,dashed"; color="#9aa6c2";
+    empresas [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>EMPRESAS</b></font></td></tr>
+      <tr><td align="left" port="id"><b>PK</b> id UUID</td></tr>
+      <tr><td align="left">nombre VARCHAR(150)</td></tr>
+      <tr><td align="left">cif VARCHAR(9) <i>UQ, CHECK formato</i></td></tr>
+      <tr><td align="left">creada_en TIMESTAMPTZ</td></tr></table>>];
+    centros [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>CENTROS</b></font></td></tr>
+      <tr><td align="left" port="id"><b>PK</b> id UUID</td></tr>
+      <tr><td align="left" port="emp"><b>FK</b> empresa_id</td></tr>
+      <tr><td align="left">nombre <i>UQ(empresa_id, nombre)</i></td></tr>
+      <tr><td align="left">direccion</td></tr></table>>];
+    empleados [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>EMPLEADOS</b></font></td></tr>
+      <tr><td align="left" port="id"><b>PK</b> id UUID <i>(= sub de Keycloak)</i></td></tr>
+      <tr><td align="left" port="emp"><b>FK</b> empresa_id</td></tr>
+      <tr><td align="left" port="cen"><b>FK</b> centro_id <i>NULL</i></td></tr>
+      <tr><td align="left">nombre, apellidos</td></tr>
+      <tr><td align="left">email <i>UQ, CHECK</i></td></tr>
+      <tr><td align="left" bgcolor="#fff3d6">dni_cifrado BYTEA <i>(pgcrypto AES-256)</i></td></tr>
+      <tr><td align="left">rol ENUM rol_usuario</td></tr>
+      <tr><td align="left">activo, alta_en, baja_en <i>CHECK baja</i></td></tr></table>>];
+    auditoria [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>EVENTOS_AUDITORIA</b></font></td></tr>
+      <tr><td align="left"><b>PK</b> id BIGINT identity</td></tr>
+      <tr><td align="left">empresa_id, actor_id, objetivo_id</td></tr>
+      <tr><td align="left">accion, detalle JSONB, momento</td></tr>
+      <tr><td align="left" bgcolor="#e7f6ee"><i>solo INSERT</i></td></tr></table>>];
+  }
+
+  empresas:id -> centros:emp     [arrowhead=crow, arrowtail=tee, dir=both, label="1 : N"];
+  empresas:id -> empleados:emp   [arrowhead=crow, arrowtail=tee, dir=both, label="1 : N"];
+  centros:id  -> empleados:cen   [arrowhead=crow, arrowtail=teeodot, dir=both, label="0..1 : N"];
+  empresas:id -> auditoria [style=invis];
+}

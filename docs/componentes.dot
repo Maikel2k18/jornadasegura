@@ -1,0 +1,52 @@
+digraph Componentes {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.45, ranksep=0.55, pad=0.25, newrank=true, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, color="#24345c", fillcolor="white", penwidth=1.2, margin="0.15,0.07"];
+  edge  [fontname="Helvetica", fontsize=8.5, color="#4a5570", arrowsize=0.7];
+
+  subgraph cluster_internet {
+    label="Internet"; style="rounded,dashed"; color="#9aa6c2"; fontcolor="#4a5570";
+    navegador [label=<<b>PWA JornadaSegura</b><br/><font point-size="9">React + TypeScript · móvil y web<br/>tokens solo en memoria</font>>, fillcolor="#eef2fb"];
+  }
+
+  subgraph cluster_host {
+    label="Host Docker · docker compose · solo el gateway publica puertos (80→443)"; style="rounded"; color="#24345c"; fontcolor="#24345c";
+
+    subgraph cluster_pub { label="red_publica"; style="rounded,filled"; fillcolor="#fdeeee"; color="#e3a8a8"; fontcolor="#aa3333";
+      gateway [label=<<b>API Gateway · Traefik v3</b><br/><font point-size="9">TLS 1.3 · HSTS · CSP · rate limit<br/>64 KB máx. · bloquea /auth/admin</font>>, color="#b03a3a"];
+      frontend [label=<<b>frontend</b><br/><font point-size="9">nginx sin root · ficheros estáticos</font>>];
+    }
+
+    subgraph cluster_id { label="red_identidad (internal)"; style="rounded,filled"; fillcolor="#fff7e6"; color="#e6c27a"; fontcolor="#946200";
+      keycloak [label=<<b>Identidad · Keycloak 26</b><br/><font point-size="9">OIDC + PKCE · MFA TOTP por rol<br/>JWT RS256 10 min · anti fuerza bruta</font>>, color="#b07a00"];
+    }
+
+    subgraph cluster_srv { label="red_servicios (internal)"; style="rounded,filled"; fillcolor="#eef8f1"; color="#9fd1ae"; fontcolor="#2a7a45";
+      empleados [label=<<b>Empleados</b> · FastAPI<br/><font point-size="9">altas/bajas · DNI cifrado<br/>Client Credentials → Keycloak</font>>, color="#2a7a45"];
+      fichajes [label=<<b>Fichajes</b> · FastAPI<br/><font point-size="9">hash encadenado HMAC-SHA256<br/>correcciones · verificación</font>>, color="#2a7a45"];
+      redis [label=<<b>Redis</b><br/><font point-size="9">lista de tokens revocados</font>>, shape=cylinder, style="filled", fillcolor="white"];
+    }
+
+    subgraph cluster_datos { label="redes de datos separadas (internal): cada BD solo la ve su servicio"; style="rounded,filled"; fillcolor="#f2f4f8"; color="#b5bdd0"; fontcolor="#4a5570";
+      bd_id  [label=<PostgreSQL<br/><font point-size="9">identidad</font>>, shape=cylinder, style="filled", fillcolor="white"];
+      bd_emp [label=<PostgreSQL<br/><font point-size="9">empleados · RLS · pgcrypto</font>>, shape=cylinder, style="filled", fillcolor="white"];
+      bd_fic [label=<PostgreSQL<br/><font point-size="9">fichajes · RLS · solo INSERT</font>>, shape=cylinder, style="filled", fillcolor="#e7f6ee"];
+    }
+  }
+
+  navegador -> gateway [label=" HTTPS TLS 1.3\n Bearer JWT", color="#b03a3a", fontcolor="#b03a3a", penwidth=1.4];
+  gateway -> frontend [label=" HTTP interno"];
+  gateway -> keycloak [label=" /auth/realms/jornadasegura", color="#b07a00", fontcolor="#946200", style=dashed];
+  gateway -> empleados [label=" mTLS", color="#2a7a45", fontcolor="#2a7a45", penwidth=1.4];
+  gateway -> fichajes [label=" mTLS", color="#2a7a45", fontcolor="#2a7a45", penwidth=1.4];
+  empleados -> keycloak [label=" JWKS + API admin", color="#b07a00", fontcolor="#946200", style=dashed];
+  fichajes -> keycloak [label=" JWKS", color="#b07a00", fontcolor="#946200", style=dashed];
+  empleados -> redis [label=" revoca"];
+  fichajes -> redis [label=" consulta"];
+  keycloak -> bd_id;
+  empleados -> bd_emp [label=" empleados_app\n (mínimo privilegio)"];
+  fichajes -> bd_fic [label=" fichajes_app\n (SELECT, INSERT)"];
+
+  {rank=same; empleados; fichajes; redis}
+  {rank=same; keycloak; bd_emp; bd_fic}
+  bd_id [group=id]; keycloak [group=id];
+}

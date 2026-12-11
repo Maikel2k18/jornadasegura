@@ -1,0 +1,35 @@
+digraph ER_fichajes {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.9, pad=0.3, bgcolor="white"];
+  node  [shape=plain, fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9, color="#4a5570", arrowsize=0.8];
+
+  subgraph cluster_fic {
+    label="BD fichajes (esquema jornada) · RLS por empresa_id"; fontsize=11; fontcolor="#24345c"; style="rounded,dashed"; color="#9aa6c2";
+    registros [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>REGISTROS</b> (registro legal)</font></td></tr>
+      <tr><td align="left" port="id"><b>PK</b> id BIGINT identity</td></tr>
+      <tr><td align="left">empresa_id UUID</td></tr>
+      <tr><td align="left" port="empl">empleado_id UUID</td></tr>
+      <tr><td align="left">tipo ENUM tipo_fichaje</td></tr>
+      <tr><td align="left">momento TIMESTAMPTZ <i>(reloj del servidor)</i></td></tr>
+      <tr><td align="left" port="corr"><b>FK</b> corrige_a → REGISTROS <i>NULL</i></td></tr>
+      <tr><td align="left">momento_corregido, motivo</td></tr>
+      <tr><td align="left">registrado_por UUID</td></tr>
+      <tr><td align="left" bgcolor="#fff3d6">hash_anterior CHAR(64) <i>UQ(empresa_id, hash_anterior)</i></td></tr>
+      <tr><td align="left" bgcolor="#fff3d6">hash CHAR(64) <i>UQ, HMAC-SHA256</i></td></tr>
+      <tr><td align="left" bgcolor="#e7f6ee"><i>solo INSERT · trigger anti UPDATE/DELETE</i></td></tr></table>>];
+    solicitudes [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#24345c">
+      <tr><td bgcolor="#24345c"><font color="white"><b>SOLICITUDES_CORRECCION</b></font></td></tr>
+      <tr><td align="left"><b>PK</b> id BIGINT identity</td></tr>
+      <tr><td align="left">empresa_id, empleado_id</td></tr>
+      <tr><td align="left" port="reg"><b>FK</b> registro_id</td></tr>
+      <tr><td align="left">momento_propuesto, motivo <i>CHECK ≥5</i></td></tr>
+      <tr><td align="left">estado ENUM <i>pendiente/aprobada/rechazada</i></td></tr>
+      <tr><td align="left">resuelta_por, resuelta_en <i>CHECK coherencia</i></td></tr></table>>];
+  }
+
+  registros:id:w -> registros:corr:w [arrowhead=crow, arrowtail=teeodot, dir=both, xlabel="corrige\n0..1 : N"];
+  registros:id -> solicitudes:reg [arrowhead=crow, arrowtail=tee, dir=both, label="1 : N"];
+  nota [shape=note, fontsize=9, fontcolor="#4a5570", color="#9aa6c2", label="empleado_id, registrado_por y resuelta_por\nreferencian EMPLEADOS.id (= sub de Keycloak)\nde forma lógica: están en otra base de datos,\npor eso no hay clave foránea física."];
+  solicitudes -> nota [style=invis];
+}

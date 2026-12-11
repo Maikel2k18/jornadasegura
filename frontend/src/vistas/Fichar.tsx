@@ -173,10 +173,15 @@ export function Fichar() {
   );
 }
 
+// datetime-local trabaja en hora local sin zona; toISOString() daría la hora UTC.
+function aLocal(d: Date): string {
+  const copia = new Date(d);
+  copia.setMinutes(copia.getMinutes() - copia.getTimezoneOffset());
+  return copia.toISOString().slice(0, 16);
+}
+
 function FormularioCorreccion({ registro, alTerminar }: { registro: Fichaje; alTerminar: (ok: boolean) => void }) {
-  const local = new Date(registro.momento);
-  local.setMinutes(local.getMinutes() - local.getTimezoneOffset());
-  const [momento, setMomento] = useState(local.toISOString().slice(0, 16));
+  const [momento, setMomento] = useState(aLocal(new Date(registro.momento)));
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -210,7 +215,7 @@ function FormularioCorreccion({ registro, alTerminar }: { registro: Fichaje; alT
         </p>
         <label className="campo">
           <span className="campo__etiqueta">Hora correcta</span>
-          <input className="entrada" type="datetime-local" value={momento} max={new Date().toISOString().slice(0, 16)}
+          <input className="entrada" type="datetime-local" value={momento} max={aLocal(new Date())}
                  onChange={(e) => setMomento(e.target.value)} required />
         </label>
         <label className="campo">

@@ -1,0 +1,290 @@
+{
+  "realm": "jornadasegura",
+  "displayName": "JornadaSegura",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es"],
+  "defaultLocale": "es",
+
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3) and maxLength(128)",
+
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "defaultSignatureAlgorithm": "RS256",
+
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
+    "xContentTypeOptions": "nosniff",
+    "referrerPolicy": "no-referrer",
+    "strictTransportSecurity": "max-age=31536000; includeSubDomains",
+    "xFrameOptions": "SAMEORIGIN"
+  },
+
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "CODE_TO_TOKEN_ERROR", "UPDATE_TOTP", "UPDATE_PASSWORD"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+
+  "roles": {
+    "realm": [
+      { "name": "empleado", "description": "Ficha su jornada y consulta sus registros" },
+      { "name": "encargado", "description": "Supervisa a su equipo y resuelve correcciones" },
+      { "name": "administrador", "description": "Gestiona la plantilla de su empresa" },
+      { "name": "auditor", "description": "Solo lectura y verificación de integridad (p. ej. Inspección)" }
+    ]
+  },
+
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": ["{\"unmanagedAttributePolicy\":\"ADMIN_VIEW\",\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"empresa_id\",\"displayName\":\"Empresa\",\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f-]{36}$\",\"error-message\":\"empresa_id no válido\"}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[]}"]
+        }
+      }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "jornadasegura-web",
+      "name": "JornadaSegura PWA",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": true,
+      "redirectUris": ["https://localhost/*"],
+      "webOrigins": ["https://localhost"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://localhost/*",
+        "access.token.lifespan": "600"
+      },
+      "defaultClientScopes": ["profile", "email", "roles", "basic"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audiencia-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "jornadasegura-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "empresa_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "empresa_id",
+            "claim.name": "empresa_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "svc-empleados",
+      "name": "Cuenta de servicio de Empleados",
+      "description": "Solo para dar de alta y de baja usuarios mediante Client Credentials",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${JS_SECRETO_SVC_EMPLEADOS}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "protocol": "openid-connect"
+    }
+  ],
+
+  "users": [
+    {
+      "username": "service-account-svc-empleados",
+      "enabled": true,
+      "serviceAccountClientId": "svc-empleados",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users"]
+      }
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "username": "ana.admin",
+      "email": "ana.admin@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Admin Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
+      "realmRoles": ["administrador"],
+      "credentials": [
+        { "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false },
+        {
+          "type": "otp",
+          "userLabel": "Demo",
+          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "username": "carlos.encargado",
+      "email": "carlos.encargado@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Carlos",
+      "lastName": "Encargado Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
+      "realmRoles": ["encargado"],
+      "credentials": [
+        { "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false },
+        {
+          "type": "otp",
+          "userLabel": "Demo",
+          "secretData": "{\"value\":\"${JS_OTP_DEMO}\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "username": "lucia.empleada",
+      "email": "lucia.empleada@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Lucía",
+      "lastName": "Empleada Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
+      "realmRoles": ["empleado"],
+      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "username": "pablo.empleado",
+      "email": "pablo.empleado@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Pablo",
+      "lastName": "Empleado Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
+      "realmRoles": ["empleado"],
+      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "username": "ines.auditora",
+      "email": "ines.auditora@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Inés",
+      "lastName": "Auditora Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000001"] },
+      "realmRoles": ["auditor"],
+      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "username": "marta.otra",
+      "email": "marta.otra@jornadasegura.test",
+      "emailVerified": true,
+      "firstName": "Marta",
+      "lastName": "Otra Empresa Demo",
+      "enabled": true,
+      "attributes": { "empresa_id": ["7b1f3c2a-0000-4000-8000-000000000002"] },
+      "realmRoles": ["empleado"],
+      "credentials": [{ "type": "password", "value": "${JS_CLAVE_DEMO}", "temporary": false }]
+    }
+  ],
+
+  "authenticatorConfig": [
+    { "alias": "es-encargado", "config": { "condUserRole": "encargado", "negate": "false" } },
+    { "alias": "es-administrador", "config": { "condUserRole": "administrador", "negate": "false" } }
+  ],
+
+  "authenticationFlows": [
+    {
+      "alias": "navegador-jornadasegura",
+      "description": "Login con usuario y contraseña; doble factor obligatorio para encargados y administradores",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false },
+        { "authenticatorFlow": true, "requirement": "ALTERNATIVE", "priority": 20, "flowAlias": "formularios-jornadasegura", "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "formularios-jornadasegura",
+      "description": "Usuario y contraseña, y después MFA según el rol",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 20, "flowAlias": "mfa-encargado", "userSetupAllowed": false },
+        { "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 30, "flowAlias": "mfa-administrador", "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "mfa-encargado",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorConfig": "es-encargado", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "mfa-administrador",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-role", "authenticatorConfig": "es-administrador", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+      ]
+    }
+  ],
+  "browserFlow": "navegador-jornadasegura"
+}

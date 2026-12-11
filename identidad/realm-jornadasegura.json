@@ -137,6 +137,12 @@
     }
   ],
 
+  "clientScopeMappings": {
+    "realm-management": [
+      { "client": "svc-empleados", "roles": ["manage-users", "view-users", "query-users"] }
+    ]
+  },
+
   "users": [
     {
       "username": "service-account-svc-empleados",

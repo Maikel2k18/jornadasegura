@@ -17,13 +17,19 @@ C="$S/certs"
 mkdir -p "$C"
 umask 077
 
-# Base32 sin depender de Python (en Windows "python3" suele ser un acceso
-# directo a la Microsoft Store que no hace nada).
+# Base32 hecho en bash puro: Git Bash no trae el comando base32 y en Windows
+# "python3" suele ser un acceso directo a la Microsoft Store que no hace nada.
 b32() {
-  if command -v base32 >/dev/null 2>&1; then base32 | tr -d '\n='
-  elif command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null; then python3 -c "import base64,sys;print(base64.b32encode(sys.stdin.buffer.read()).decode().rstrip('='),end='')"
-  else python -c "import base64,sys;print(base64.b32encode(sys.stdin.buffer.read()).decode().rstrip('='),end='')"
-  fi
+  local hex bits="" salida="" i j byte
+  local alfabeto=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567
+  hex=$(od -An -v -tx1 | tr -d ' \n')
+  for ((i = 0; i < ${#hex}; i += 2)); do
+    byte=$((16#${hex:i:2}))
+    for ((j = 7; j >= 0; j--)); do bits+=$(((byte >> j) & 1)); done
+  done
+  while ((${#bits} % 5)); do bits+=0; done
+  for ((i = 0; i < ${#bits}; i += 5)); do salida+=${alfabeto:$((2#${bits:i:5})):1}; done
+  printf '%s' "$salida"
 }
 
 aleatorio() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
@@ -50,6 +56,15 @@ secreto cifrado_empleados 48    # clave de pgcrypto para el DNI
 [ -s "$S/otp_demo.txt" ] || { openssl rand 20 | b32 > "$S/otp_demo.txt"; echo "  creado secretos/otp_demo.txt"; }
 
 echo "== Certificados"
+# Si se lanzó "docker compose up" antes de tener los certificados, Docker crea
+# carpetas vacías con sus nombres. Las quitamos (rmdir solo borra carpetas vacías).
+for f in ca.crt ca.key fichajes.crt fichajes.key empleados.crt empleados.key \
+         gateway-cliente.crt gateway-cliente.key localhost.crt localhost.key; do
+  [ -d "$C/$f" ] && rmdir "$C/$f" && echo "  quitada la carpeta vacía $f que había creado Docker"
+done
+for f in "$S"/*.txt; do
+  [ -d "$f" ] && rmdir "$f" && echo "  quitada la carpeta vacía $(basename "$f")"
+done
 # CA interna: firma los certificados de mTLS entre el gateway y los microservicios.
 if [ ! -s "$C/ca.crt" ]; then
   openssl req -x509 -newkey rsa:4096 -sha256 -days 825 -nodes \

@@ -1,0 +1,99 @@
+# JornadaSegura
+
+Plataforma de registro de jornada (fichajes) con arquitectura de microservicios segura.
+Proyecto de Ingeniería III · Grado en Ingeniería de la Ciberseguridad · Universidad Europea.
+
+**Autores:** Miguel Ángel Ruiz Miranda, Iris Carolina Fernández González, Paola Lisseth Torres Coreas.
+
+## Qué incluye
+
+| Componente | Tecnología | Función |
+|---|---|---|
+| `gateway/` | Traefik v3 | Única entrada (443). TLS 1.3, HSTS, CSP, límite de peticiones, mTLS hacia las APIs |
+| `identidad/` | Keycloak 26 | Login OIDC + PKCE, MFA TOTP para encargados y administradores, JWT RS256 de 10 min |
+| `servicios/empleados/` | Python 3.12 + FastAPI | Empresas, centros y plantilla. Alta por invitación, baja con corte inmediato, DNI cifrado |
+| `servicios/fichajes/` | Python 3.12 + FastAPI | Registro de jornada inmutable con hash encadenado HMAC-SHA256, correcciones y auditoría |
+| `servicios/comun/` | — | Validación de JWT, control de acceso por roles, revocación y RLS (compartido) |
+| `bd/` | PostgreSQL 16 | Una base de datos por servicio, usuarios con mínimo privilegio y Row-Level Security |
+| `frontend/` | React + TypeScript (PWA) | App para fichar desde el móvil y panel web para encargados y administración |
+| Redis | Redis 7 | Lista de tokens revocados (bajas) |
+
+## Requisitos
+
+- Docker Desktop (o Docker Engine) con Docker Compose v2
+- `openssl` y `python3` (vienen con macOS y la mayoría de Linux)
+- Puertos 80 y 443 libres
+
+## Despliegue
+
+```bash
+# 1. Generar contraseñas, claves y certificados (no se suben a Git)
+./scripts/generar_secretos.sh
+
+# 2. Construir y levantar todo
+docker compose up -d --build
+
+# 3. Esperar a que todo esté "healthy" (Keycloak tarda ~1 minuto la primera vez)
+docker compose ps
+```
+
+Abre **https://localhost**. El certificado lo firma la CA local del proyecto: para que el navegador
+no avise, importa `secretos/certs/ca.crt` como autoridad de confianza (en macOS: doble clic →
+Llavero → «Confiar siempre»), o acepta el aviso solo en tu equipo de desarrollo.
+
+### Usuarios de demostración
+
+La contraseña de todos está en `secretos/clave_demo.txt`.
+
+| Usuario | Rol | Empresa |
+|---|---|---|
+| `ana.admin` | administrador (pide TOTP) | Eventos del Sur Demo |
+| `carlos.encargado` | encargado (pide TOTP) | Eventos del Sur Demo |
+| `lucia.empleada`, `pablo.empleado` | empleado | Eventos del Sur Demo |
+| `ines.auditora` | auditor (solo lectura) | Eventos del Sur Demo |
+| `marta.otra` | empleado | Hostelería Ejemplo Demo (para probar el aislamiento) |
+
+Para el código TOTP, añade en tu app de autenticación (Google Authenticator, Aegis…) la clave que
+imprime `generar_secretos.sh` al terminar.
+
+## Pruebas
+
+```bash
+# Unitarias (no necesitan el sistema levantado)
+cd servicios/fichajes && pip install -r requirements.txt pytest && pytest -v
+cd servicios/empleados && pip install -r requirements.txt pytest && pytest -v
+
+# Integración y seguridad contra el sistema levantado (25 pruebas, etiquetadas con STRIDE)
+pip install pytest httpx pyotp beautifulsoup4
+pytest -v pruebas/test_integracion.py
+
+# Demostración de inmutabilidad: intenta alterar un fichaje y comprueba que la auditoría lo detecta
+./pruebas/simular_manipulacion.sh
+```
+
+## Seguridad: decisiones principales
+
+- **Una sola puerta**: solo el gateway publica puertos. El resto de contenedores están en redes
+  `internal` sin salida a Internet, y cada base de datos en su propia red.
+- **Defensa en profundidad**: cada microservicio valida el JWT por su cuenta (firma RS256, emisor,
+  audiencia, caducidad) aunque el gateway ya esté delante.
+- **Registro inmutable**: el usuario del servicio no tiene `UPDATE` ni `DELETE`, un trigger lo impide
+  también al propietario y el hash encadenado con HMAC detecta cualquier cambio hecho por un superusuario.
+- **Contenedores endurecidos**: sin root, `read_only`, `cap_drop: ALL`, `no-new-privileges`,
+  límites de CPU y memoria, y secretos montados como ficheros (Docker secrets).
+
+El análisis STRIDE completo y la justificación de cada decisión están en el documento de la entrega.
+
+## Estructura
+
+```
+bd/                 esquemas SQL e inicialización de cada base de datos
+docs/               diagramas (componentes y entidad-relación)
+frontend/           PWA React + TypeScript
+gateway/            configuración de Traefik
+identidad/          realm de Keycloak (clientes, roles, flujo de login con MFA)
+pruebas/            pruebas de integración y simulación de manipulación
+scripts/            generación de secretos y certificados
+servicios/          microservicios FastAPI y módulo común de seguridad
+docker-compose.yml  despliegue completo
+```

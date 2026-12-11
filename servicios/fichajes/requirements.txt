@@ -1,0 +1,9 @@
+# Versiones fijadas: una actualización no revisada no entra sola en producción.
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+SQLAlchemy==2.1.10
+psycopg==3.3.10
+psycopg-binary==3.3.10
+PyJWT==2.15.1
+cryptography==51.0.1
+redis==8.2.0
